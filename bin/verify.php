@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 // Verifies the token in $OIDC_TOKEN against the live JWKS, then applies the policy.
 // Usage: php bin/verify.php --issuer URL --owner-id N --repo-id N --workflow owner/repo/.github/workflows/x.yml
-//                           [--tamper] [--expect ok|<reason>]
+//                           [--release-sha SHA ...] [--tamper] [--expect ok|<reason>]
 // Prints "verify: ok|<reason>" and "policy: ok|<reason>". With --expect, exits 0
 // only if the first failure (or ok) matches.
 
@@ -17,7 +17,7 @@ use OidcPoc\Policy;
 use OidcPoc\VerificationError;
 use OidcPoc\Verifier;
 
-$opts = getopt('', ['issuer:', 'audience:', 'owner-id:', 'repo-id:', 'workflow:', 'tamper', 'expect:']);
+$opts = getopt('', ['issuer:', 'audience:', 'owner-id:', 'repo-id:', 'workflow:', 'release-sha:', 'tamper', 'expect:']);
 $token = getenv('OIDC_TOKEN') ?: '';
 if ($token === '') {
     fwrite(STDERR, "OIDC_TOKEN is empty\n");
@@ -45,6 +45,7 @@ try {
         workflow: $opts['workflow'],
         events: ['pull_request', 'pull_request_target', 'workflow_dispatch'],
         jtiStore: new FileJtiStore(sys_get_temp_dir() . '/oidc-poc-jti.json'),
+        releaseShas: isset($opts['release-sha']) ? array_values((array) $opts['release-sha']) : null,
     );
     try {
         $policy->check($claims);

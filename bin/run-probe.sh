@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs inside the reusable workflow. Tokens stay in this process; only decoded claims are printed.
-# Env: POLICY_OWNER_ID, POLICY_REPO_ID, POLICY_WORKFLOW, EXPECT_POLICY (ok or a deny reason)
+# Env: POLICY_OWNER_ID, POLICY_REPO_ID, POLICY_WORKFLOW, EXPECT_POLICY (ok or a deny reason),
+#      POLICY_RELEASE_SHAS (optional, space-separated release commits)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,6 +42,7 @@ php bin/jwks-shape.php "${ISSUER}/.well-known/jwks"
 echo "::endgroup::"
 
 ARGS=(--issuer "$ISSUER" --owner-id "$POLICY_OWNER_ID" --repo-id "$POLICY_REPO_ID" --workflow "$POLICY_WORKFLOW")
+for sha in ${POLICY_RELEASE_SHAS:-}; do ARGS+=(--release-sha "$sha"); done
 status=0
 check() {
   local label="$1"; shift

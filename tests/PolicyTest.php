@@ -14,9 +14,14 @@ final class PolicyTest extends TestCase
 {
     private const NOW = 1_800_000_000;
     private const WORKFLOW = 'asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml';
+    private const RELEASE_SHA = '3e20cc234fe890546242d425bf862a827956dd4e';
+    private const OTHER_SHA = 'a6126b097b3e78bffe7c85fafc4bae3cdc2bd969';
 
-    private function policy(?InMemoryJtiStore $store = null, array $events = ['pull_request', 'pull_request_target', 'workflow_dispatch']): Policy
-    {
+    private function policy(
+        ?InMemoryJtiStore $store = null,
+        array $events = ['pull_request', 'pull_request_target', 'workflow_dispatch'],
+        ?array $releaseShas = null,
+    ): Policy {
         return new Policy(
             ownerIds: [2000002],
             repositoryIds: [1000001],
@@ -24,6 +29,7 @@ final class PolicyTest extends TestCase
             events: $events,
             jtiStore: $store ?? new InMemoryJtiStore(),
             clock: static fn (): int => self::NOW,
+            releaseShas: $releaseShas,
         );
     }
 
@@ -102,6 +108,67 @@ final class PolicyTest extends TestCase
     public function testWorkflowMustBePinnedToTag(string $ref): void
     {
         $this->assertDenied('workflow_not_pinned', $this->claims(['job_workflow_ref' => $ref]));
+    }
+
+    public function testSha40RefIsDeniedWithoutAReleaseList(): void
+    {
+        $this->assertDenied('workflow_not_pinned', $this->claims([
+            'job_workflow_ref' => self::WORKFLOW . '@' . self::RELEASE_SHA,
+            'job_workflow_sha' => self::RELEASE_SHA,
+        ]));
+    }
+
+    public function testShaPinnedCallerOfAReleaseCommitIsAllowed(): void
+    {
+        $this->policy(releaseShas: [self::RELEASE_SHA])->check($this->claims([
+            'job_workflow_ref' => self::WORKFLOW . '@' . self::RELEASE_SHA,
+            'job_workflow_sha' => self::RELEASE_SHA,
+        ]));
+        $this->addToAssertionCount(1);
+    }
+
+    public function testTagPinnedCallerOfAReleaseCommitIsAllowed(): void
+    {
+        $this->policy(releaseShas: [self::RELEASE_SHA])->check($this->claims([
+            'job_workflow_sha' => self::RELEASE_SHA,
+        ]));
+        $this->addToAssertionCount(1);
+    }
+
+    public function testShaPinnedCallerOfAnUnreleasedCommitIsDenied(): void
+    {
+        $this->assertDenied('workflow_not_release', $this->claims([
+            'job_workflow_ref' => self::WORKFLOW . '@' . self::OTHER_SHA,
+            'job_workflow_sha' => self::OTHER_SHA,
+        ]), $this->policy(releaseShas: [self::RELEASE_SHA]));
+    }
+
+    public function testMovedTagIsDenied(): void
+    {
+        $this->assertDenied('workflow_not_release', $this->claims([
+            'job_workflow_sha' => self::OTHER_SHA,
+        ]), $this->policy(releaseShas: [self::RELEASE_SHA]));
+    }
+
+    public function testMissingWorkflowShaIsDeniedWhenReleasesAreChecked(): void
+    {
+        $this->assertDenied('workflow_not_release', $this->claims(), $this->policy(releaseShas: [self::RELEASE_SHA]));
+    }
+
+    public function testRefShaMustMatchWorkflowSha(): void
+    {
+        $this->assertDenied('workflow_not_pinned', $this->claims([
+            'job_workflow_ref' => self::WORKFLOW . '@' . self::OTHER_SHA,
+            'job_workflow_sha' => self::RELEASE_SHA,
+        ]), $this->policy(releaseShas: [self::RELEASE_SHA]));
+    }
+
+    public function testShortShaIsDenied(): void
+    {
+        $this->assertDenied('workflow_not_pinned', $this->claims([
+            'job_workflow_ref' => self::WORKFLOW . '@3e20cc2',
+            'job_workflow_sha' => self::RELEASE_SHA,
+        ]), $this->policy(releaseShas: [self::RELEASE_SHA]));
     }
 
     public function testUnexpectedEvent(): void
