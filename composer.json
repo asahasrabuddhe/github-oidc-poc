@@ -1,0 +1,27 @@
+{
+    "name": "asahasrabuddhe/github-oidc-poc",
+    "description": "POC: verify GitHub Actions OIDC tokens for the GH App Hub",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "ext-openssl": "*",
+        "ext-json": "*"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.5"
+    },
+    "autoload": {
+        "files": [
+            "src/autoload.php"
+        ]
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "OidcPoc\\Tests\\": "tests/"
+        }
+    }
+}

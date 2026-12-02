@@ -1,0 +1,64 @@
+name: Alerts probe (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      runs-on:
+        description: Runner label
+        type: string
+        default: ubuntu-latest
+      policy-owner-id:
+        description: Numeric owner ID the policy allows
+        type: string
+        required: true
+      policy-repo-id:
+        description: Numeric repository ID the policy allows
+        type: string
+        required: true
+      policy-workflow:
+        description: owner/repo/.github/workflows/alerts-probe.yml
+        type: string
+        required: true
+      expect-policy:
+        description: Expected policy outcome, ok or a deny reason
+        type: string
+        default: ok
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  probe:
+    runs-on: ${{ inputs.runs-on }}
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Check PHP
+        id: php
+        run: |
+          if command -v php >/dev/null && php -r 'exit(PHP_VERSION_ID >= 80200 ? 0 : 1);'; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"; php -v | head -1
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.php.outputs.ok != 'true'
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: openssl, curl
+          coverage: none
+
+      - name: Probe OIDC token
+        env:
+          POLICY_OWNER_ID: ${{ inputs.policy-owner-id }}
+          POLICY_REPO_ID: ${{ inputs.policy-repo-id }}
+          POLICY_WORKFLOW: ${{ inputs.policy-workflow }}
+          EXPECT_POLICY: ${{ inputs.expect-policy }}
+        run: bin/run-probe.sh

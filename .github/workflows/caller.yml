@@ -1,0 +1,27 @@
+name: Caller
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  pinned:
+    uses: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml@v0.1.0
+    with:
+      policy-owner-id: '25657923'
+      policy-repo-id: '1480664379'
+      policy-workflow: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml
+      expect-policy: ok
+
+  # Control: the same workflow called by path resolves to the caller's ref, not a tag.
+  local:
+    uses: ./.github/workflows/alerts-probe.yml
+    with:
+      policy-owner-id: '25657923'
+      policy-repo-id: '1480664379'
+      policy-workflow: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml
+      expect-policy: workflow_not_pinned
