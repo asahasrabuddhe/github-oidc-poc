@@ -238,6 +238,16 @@ final class VerifierTest extends TestCase
         $this->assertRejected('not_yet_valid', $this->key->sign($this->claims(['nbf' => self::NOW + 120])));
     }
 
+    public function testIssuedInTheFutureIsRejected(): void
+    {
+        $this->assertRejected('not_yet_valid', $this->key->sign($this->claims(['iat' => self::NOW + 120])));
+    }
+
+    public function testNonIntegerIatIsRejected(): void
+    {
+        $this->assertRejected('not_yet_valid', $this->key->sign($this->claims(['iat' => 'yesterday'])));
+    }
+
     public function testMissingExpIsRejected(): void
     {
         $claims = $this->claims();

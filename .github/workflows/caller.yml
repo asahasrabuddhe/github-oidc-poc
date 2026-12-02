@@ -25,3 +25,12 @@ jobs:
       policy-repo-id: '1480664379'
       policy-workflow: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml
       expect-policy: workflow_not_pinned
+
+  # Pinned by commit SHA instead of tag, as GHES requires for actions.
+  sha:
+    uses: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml@3e20cc234fe890546242d425bf862a827956dd4e # v0.1.0
+    with:
+      policy-owner-id: '25657923'
+      policy-repo-id: '1480664379'
+      policy-workflow: asahasrabuddhe/github-oidc-poc/.github/workflows/alerts-probe.yml
+      expect-policy: workflow_not_pinned

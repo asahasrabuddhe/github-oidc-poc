@@ -11,7 +11,7 @@ require __DIR__ . '/../src/autoload.php';
 use OidcPoc\Jwt;
 
 const FIELDS = ['aud', 'iss', 'repository', 'repository_id', 'repository_owner_id',
-    'job_workflow_ref', 'event_name', 'actor', 'jti', 'exp'];
+    'job_workflow_ref', 'job_workflow_sha', 'event_name', 'actor', 'jti', 'exp'];
 
 $names = array_slice($argv, 1);
 $summary = getenv('GITHUB_STEP_SUMMARY') ?: null;

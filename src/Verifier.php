@@ -120,8 +120,10 @@ final class Verifier
         if ($claims['exp'] + self::LEEWAY < $now) {
             throw new VerificationError('expired');
         }
-        if (isset($claims['nbf']) && (!is_int($claims['nbf']) || $claims['nbf'] - self::LEEWAY > $now)) {
-            throw new VerificationError('not_yet_valid');
+        foreach (['nbf', 'iat'] as $claim) {
+            if (isset($claims[$claim]) && (!is_int($claims[$claim]) || $claims[$claim] - self::LEEWAY > $now)) {
+                throw new VerificationError('not_yet_valid', $claim);
+            }
         }
     }
 }
