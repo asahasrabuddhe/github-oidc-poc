@@ -1,0 +1,20 @@
+name: Permission caller, grants id-token
+
+# Telemetry spike (QAO-951). The caller grants id-token: write and calls a
+# reusable workflow that declares it and one that leaves it out. Runs on
+# pull_request_target, as the auto-merge action's callers do, so a Dependabot
+# PR shows whether that event gets a token.
+
+on:
+  pull_request_target:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  declares:
+    uses: ./.github/workflows/perm-probe-declares.yml
+  omits:
+    uses: ./.github/workflows/perm-probe-omits.yml

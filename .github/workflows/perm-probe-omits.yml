@@ -1,0 +1,29 @@
+name: Permission probe, omits id-token (reusable)
+
+# Telemetry spike (QAO-951). The reusable workflow's top-level permissions
+# leave out id-token, as dependabot-auto-merge.yml does today.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report OIDC token
+        run: |
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "oidc: no request URL" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          tok=$(curl -sS --max-time 10 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=wpcom-dependabot-auto-merge-telemetry" | jq -r .value)
+          echo "::add-mask::$tok"
+          claims=$(jq -R 'split(".")[1] | gsub("-";"+") | gsub("_";"/") | @base64d | fromjson
+            | {aud, iss, event_name, actor, repository, repository_owner_id, run_id, run_attempt, job_workflow_ref, job_workflow_sha}' <<<"$tok")
+          echo "oidc: token issued"
+          echo "$claims"
+          { echo "oidc: token issued"; echo '```json'; echo "$claims"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

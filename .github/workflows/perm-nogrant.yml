@@ -1,0 +1,14 @@
+name: Permission caller, no id-token
+
+# Telemetry spike (QAO-951). The caller does not grant id-token: write and
+# calls a reusable workflow that declares it. Expected to fail at startup.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  declares:
+    uses: ./.github/workflows/perm-probe-declares.yml
