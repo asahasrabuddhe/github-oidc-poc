@@ -3,7 +3,7 @@
   "private": true,
   "description": "Outdated dependency so Dependabot opens a PR",
   "dependencies": {
-    "lodash": "4.17.20",
+    "lodash": "4.18.1",
     "minimist": "1.2.0"
   }
 }
