@@ -4,6 +4,6 @@
   "description": "Outdated dependency so Dependabot opens a PR",
   "dependencies": {
     "lodash": "4.17.20",
-    "minimist": "1.2.0"
+    "minimist": "1.2.8"
   }
 }
