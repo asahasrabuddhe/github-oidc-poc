@@ -1,11 +1,19 @@
 name: Mint an encrypted OIDC token
 
-# QAO-952 real-token check. Mints an OIDC token with a test-only audience and
-# prints it encrypted to a key that never leaves the tester's machine, so the
-# log holds only ciphertext. Nothing accepts this audience.
+# Real-token checks for the wpcom OIDC verifier (QAO-952) and the telemetry
+# endpoint (QAO-953). Mints one OIDC token per requested audience and prints
+# them encrypted to a public key passed in at dispatch, so the log holds only
+# ciphertext and the private key never leaves the tester's machine.
 
 on:
   workflow_dispatch:
+    inputs:
+      pubkey:
+        description: Base64 of the PEM public key to encrypt to
+        required: true
+      audiences:
+        description: Space-separated audiences
+        required: true
 
 permissions:
   contents: read
@@ -17,25 +25,22 @@ jobs:
     steps:
       - name: Mint and encrypt
         env:
-          PUBKEY: |
-            -----BEGIN PUBLIC KEY-----
-            MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA5nkgWep8Pzq6L9UrcLWO
-            b02EDLuJCfG7j/yaO2bzQUqnM6/1b5jp/onrQq3rUdoMz78AGd/O2we3YzDWXHnk
-            P+yZNlHukUkbGzPCwhxdG1Iebj4NyVxApvX703zNh4z9QsUgYSMqLX0kqs/nt920
-            y2KOZdkPouN50zzDD55uP7Q58bPT4k3mx2DBFLXVI5wvpmlY6pbuZRLua8YyaJPb
-            uwARIB9y4aHSVCvvMDZv6Fr+rXGE3yNv9oXHntZrm/HpUylTX7MUmU1tEV4ADnuJ
-            HhyOcUQAk3X8VlJc95oUPNpTgI73R9kIcID4aRzptbluTP/JByIzkS+Yopp1fZAu
-            R38QhR/HAVUHLBiBi/i6McFSiPbf7b1lN6m40cwy6ghixaDsc2cwNqAYTLwTAsxM
-            Co1D3NGrUDPkOdHIn8HlkDbdn/hVl4NIen1ULWC/pfDTVmMzhzB67/iEzAPi4rYG
-            c3Sz/+5ib3zxvqpMO2K0gm235XVzYIkRL68HxqJNROxdAgMBAAE=
-            -----END PUBLIC KEY-----
+          PUBKEY_B64: ${{ inputs.pubkey }}
+          AUDIENCES: ${{ inputs.audiences }}
         run: |
           set -euo pipefail
-          resp=$(curl -sSf --max-time 10 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
-            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=wpcom-oidc-sandbox-check")
-          tok=$(printf '%s' "$resp" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
-          echo "::add-mask::$tok"
-          printf '%s\n' "$PUBKEY" > pub.pem
+          printf '%s' "$PUBKEY_B64" | base64 -d > pub.pem
+          out='{'
+          sep=''
+          for aud in $AUDIENCES; do
+            resp=$(curl -sSf --max-time 10 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+              "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=$aud")
+            tok=$(printf '%s' "$resp" | sed -n 's/.*"value":"\([^"]*\)".*/\1/p')
+            echo "::add-mask::$tok"
+            out="$out$sep\"$aud\":\"$tok\""
+            sep=','
+          done
+          out="$out}"
           k=$(openssl rand -hex 32)
-          echo "ENC_TOKEN=$(printf '%s' "$tok" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$k" -a -A)"
+          echo "ENC_TOKEN=$(printf '%s' "$out" | openssl enc -aes-256-cbc -pbkdf2 -salt -pass "pass:$k" -a -A)"
           echo "ENC_KEY=$(printf '%s' "$k" | openssl pkeyutl -encrypt -pubin -inkey pub.pem -pkeyopt rsa_padding_mode:oaep | base64 | tr -d '\n')"
